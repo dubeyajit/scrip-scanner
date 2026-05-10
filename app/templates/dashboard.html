@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="hero">
+    <div>
+      <h1>Bullish stocks in Nifty 50</h1>
+      <p class="muted">
+        Scans Nifty 50 for stocks with RSI &gt; {{ '%.0f'|format(rsi_threshold) }},
+        a MACD line cross above signal within the last {{ cross_lookback }} day(s),
+        price above DMA 50 and DMA 200, and DMA 50 above DMA 200.
+      </p>
+    </div>
+    <form class="controls" method="get" action="{{ url_for('main.dashboard') }}">
+      <label>
+        RSI threshold
+        <input type="number" name="rsi" min="0" max="100" step="1" value="{{ '%.0f'|format(rsi_threshold) }}" />
+      </label>
+      <label>
+        MACD cross within (days)
+        <input type="number" name="cross" min="1" max="60" step="1" value="{{ cross_lookback }}" />
+      </label>
+      <button type="submit" class="btn">Apply</button>
+      <a class="btn ghost" href="{{ url_for('main.dashboard', refresh=1, rsi=rsi_threshold, cross=cross_lookback) }}">Refresh data</a>
+      <a class="btn ghost" href="{{ url_for('main.export_csv', rsi=rsi_threshold, cross=cross_lookback) }}">Export CSV</a>
+    </form>
+  </section>
+
+  {% if error %}
+    <div class="alert error">Scan failed: {{ error }}</div>
+  {% endif %}
+
+  <section class="cards">
+    <div class="card">
+      <span class="card-label">Bullish stocks</span>
+      <span class="card-value">{{ result.total_bullish if result else 0 }}</span>
+      <span class="card-sub">of {{ result.total_universe if result else 0 }} scanned</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Average RSI</span>
+      <span class="card-value">{{ '%.1f'|format(avg_rsi) if avg_rsi else '—' }}</span>
+      <span class="card-sub">across bullish picks</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Strongest MACD spread</span>
+      <span class="card-value">{{ '%.2f'|format(strongest_spread) if strongest_spread else '—' }}</span>
+      <span class="card-sub">macd − signal</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Last scan (UTC)</span>
+      <span class="card-value small">{{ result.generated_at if result else '—' }}</span>
+      <span class="card-sub">cached up to TTL</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Shortlisted stocks</h2>
+      <input id="filter" class="search" type="search" placeholder="Filter by symbol or note…" />
+    </div>
+
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="data" id="results">
+        <thead>
+          <tr>
+            <th data-sort="symbol">Symbol</th>
+            <th data-sort="close" class="num">Close</th>
+            <th data-sort="rsi" class="num">RSI</th>
+            <th data-sort="macd" class="num">MACD</th>
+            <th data-sort="signal" class="num">Signal</th>
+            <th data-sort="hist" class="num">Hist</th>
+            <th data-sort="dma50" class="num">DMA 50</th>
+            <th data-sort="dma200" class="num">DMA 200</th>
+            <th data-sort="volume_strength" class="num">Vol×Avg</th>
+            <th>Notes</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr data-symbol="{{ r.symbol }}">
+            <td><strong>{{ r.symbol }}</strong></td>
+            <td class="num">{{ '%.2f'|format(r.close) }}</td>
+            <td class="num"><span class="badge rsi">{{ '%.1f'|format(r.rsi) }}</span></td>
+            <td class="num">{{ '%.2f'|format(r.macd) }}</td>
+            <td class="num">{{ '%.2f'|format(r.signal) }}</td>
+            <td class="num {{ 'pos' if r.hist >= 0 else 'neg' }}">{{ '%.2f'|format(r.hist) }}</td>
+            <td class="num">{{ '%.2f'|format(r.dma50) }}</td>
+            <td class="num">{{ '%.2f'|format(r.dma200) }}</td>
+            <td class="num">{{ '%.2f'|format(r.volume_strength) }}×</td>
+            <td class="muted small">{{ r.notes }}</td>
+            <td><button class="btn ghost small" data-detail="{{ r.symbol }}">Details</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty">
+        <h3>No bullish stocks right now</h3>
+        <p class="muted">
+          No Nifty 50 stock currently satisfies all bullish conditions.
+          Try lowering the RSI threshold or refresh later.
+        </p>
+      </div>
+    {% endif %}
+  </section>
+
+  <dialog id="detail-modal" class="modal">
+    <article>
+      <header>
+        <h3 id="detail-title">Stock details</h3>
+        <button class="btn ghost small" id="detail-close">Close</button>
+      </header>
+      <div id="detail-body" class="detail-body"></div>
+    </article>
+  </dialog>
+{% endblock %}
