@@ -5,6 +5,7 @@ from flask import Flask
 
 from .config import Config
 from .routes import bp as main_bp
+from .version import __version__
 
 
 def create_app(config: Config | None = None) -> Flask:
